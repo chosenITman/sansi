@@ -59,8 +59,8 @@ canvas{max-width:100%;height:auto}
       <details open><summary>Size and framing</summary>
         <label>Width in columns <span id="v_cols">80</span></label>
         <input id="cols" class="ctl" type="range" min="20" max="80" value="80">
-        <label>Maximum rows (0 = no limit)</label>
-        <input id="rows" class="ctl" type="number" min="0" max="200" value="25">
+        <label>Maximum rows (24 = BBS screen, 0 = no limit)</label>
+        <input id="rows" class="ctl" type="number" min="0" max="200" value="24">
         <label>Framing</label>
         <select id="frame" class="ctl"><option value="fit">Fit the whole image</option><option value="fill">Fill the frame (crop)</option></select>
         <label>Zoom <span id="v_zoom">100</span>%</label>
@@ -85,6 +85,7 @@ canvas{max-width:100%;height:auto}
         <label>Color boost <span id="v_sat">120</span></label>
         <input id="sat" class="ctl" type="range" min="0" max="300" value="120">
         <div class="chk"><input id="ice" class="ctl" type="checkbox"><div><label for="ice" style="margin:0;display:block;color:var(--text)">iCE colors (16 background colors)</label><small>Needs a terminal that supports it, such as SyncTERM.</small></div></div>
+        <div class="chk"><input id="cls" class="ctl" type="checkbox"><div><label for="cls" style="margin:0;display:block;color:var(--text)">Clear screen first</label><small>Prepends ESC[2J ESC[H. Useful for full-screen logon/menu art.</small></div></div>
         <div class="chk"><input id="sauce" class="ctl" type="checkbox" checked><div><label for="sauce" style="margin:0;display:block;color:var(--text)">Embed SAUCE info</label><small>Standard art metadata. Harmless to BBS software.</small></div></div>
       </details>
 
@@ -129,7 +130,13 @@ const $=id=>document.getElementById(id), cl=v=>v<0?0:v>255?255:v;
 let files=[],cur=0,result=null;
 NAMES.forEach((n,i)=>{const o=document.createElement('option');o.value=i;o.textContent=n;if(i===15)o.selected=true;$('tcol').appendChild(o)});
 
-function nearest(r,g,b){let best=0,bd=1e9;for(let i=0;i<16;i++){const p=PAL[i],rm=(r+p[0])/2,dr=r-p[0],dg=g-p[1],db=b-p[2],d=(2+rm/256)*dr*dr+4*dg*dg+(2+(255-rm)/256)*db*db;if(d<bd){bd=d;best=i}}return best}
+function nearest(r,g,b,brightOnly){
+  let best=0,bd=1e9;
+  const lim=brightOnly===undefined?16:8;
+  for(let i=0;i<lim;i++){const p=PAL[i],rm=(r+p[0])/2,dr=r-p[0],dg=g-p[1],db=b-p[2],d=(2+rm/256)*dr*dr+4*dg*dg+(2+(255-rm)/256)*db*db;if(d<bd){bd=d;best=i}}
+  if(brightOnly!==undefined){const p=PAL[brightOnly],rm=(r+p[0])/2,dr=r-p[0],dg=g-p[1],db=b-p[2],d=(2+rm/256)*dr*dr+4*dg*dg+(2+(255-rm)/256)*db*db;if(d<bd)best=brightOnly}
+  return best;
+}
 function mkCell(t,b,ice){
   if(t===b) return (t<8||ice)?{ch:0x20,fg:7,bg:t}:{ch:0xDB,fg:t,bg:0};
   if(ice||b<8) return {ch:0xDF,fg:t,bg:b};
@@ -141,7 +148,7 @@ function geom(im){
   const maxC=+$('cols').value; let maxR=+$('rows').value;
   const fill=$('frame').value==='fill';
   let w,h,bw=im.width,bh=im.height;
-  if(fill){ if(!maxR) maxR=25; w=maxC; h=maxR*2; const fa=w/h; if(im.width/im.height>fa) bw=im.height*fa; else bh=im.width/fa; }
+  if(fill){ if(!maxR) maxR=24; w=maxC; h=maxR*2; const fa=w/h; if(im.width/im.height>fa) bw=im.height*fa; else bh=im.width/fa; }
   else { let s=maxC/im.width; if(maxR>0) s=Math.min(s,2*maxR/im.height); w=Math.max(1,Math.round(im.width*s)); h=Math.max(2,Math.round(im.height*s)); }
   const rows=Math.ceil(h/2), z=+$('zoom').value/100;
   const sw=bw/z, sh=bh/z;
@@ -161,16 +168,17 @@ function render(im,nm){
     r=l+(r-l)*sa; gg=l+(gg-l)*sa; b=l+(b-l)*sa;
     buf[j]=(r-128)*cf+128+br; buf[j+1]=(gg-128)*cf+128+br; buf[j+2]=(b-128)*cf+128+br;
   }
-  const mode=$('dither').value, idx=new Uint8Array(w*H), bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+  const mode=$('dither').value, ice=$('ice').checked, idx=new Uint8Array(w*H), bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
   let er=0,eg=0,eb=0;
   const spread=(px,py,f)=>{if(px<0||px>=w||py>=H)return;const j=(py*w+px)*3;buf[j]+=er*f;buf[j+1]+=eg*f;buf[j+2]+=eb*f};
   for(let y=0;y<H;y++)for(let xx=0;xx<w;xx++){
     const p=y*w+xx,j=p*3; let r=cl(buf[j]),gg=cl(buf[j+1]),b=cl(buf[j+2]);
     if(mode==='ordered'){const t=(bayer[(y&3)*4+(xx&3)]/16-.5)*64;r=cl(r+t);gg=cl(gg+t);b=cl(b+t)}
-    const k=nearest(r,gg,b); idx[p]=k;
+    const topC=(!ice&&(y&1))?idx[(y-1)*w+xx]:-1;
+    const k=nearest(r,gg,b,topC>=8?topC:undefined); idx[p]=k;
     if(mode==='fs'){er=r-PAL[k][0];eg=gg-PAL[k][1];eb=b-PAL[k][2];spread(xx+1,y,7/16);spread(xx-1,y+1,3/16);spread(xx,y+1,5/16);spread(xx+1,y+1,1/16)}
   }
-  const ice=$('ice').checked, cells=[];
+  const cells=[];
   for(let r=0;r<rows;r++)for(let c=0;c<w;c++)cells.push(mkCell(idx[2*r*w+c],idx[(2*r+1)*w+c],ice));
   addText(cells,w,rows,ice);
   const res={cells,cols:w,rows,ice}; res.file=encode(res,nm); return res;
@@ -196,6 +204,7 @@ function encode(res,nm){
   const {cells,cols,rows,ice}=res, out=[];
   const put=s=>{for(let i=0;i<s.length;i++)out.push(s.charCodeAt(i))};
   const sgr=(f,b)=>'\x1b[0;'+(f>7?'1;':'')+(b>7?'5;':'')+(30+(f&7))+';'+(40+(b&7))+'m';
+  if($('cls').checked) put('\x1b[2J\x1b[H');
   let cf=7,cb=0;
   for(let r=0;r<rows;r++){
     for(let c=0;c<cols;c++){
@@ -203,8 +212,9 @@ function encode(res,nm){
       if(nf!==cf||nb!==cb){put(sgr(nf,nb));cf=nf;cb=nb}
       out.push(k.ch);
     }
-    put('\x1b[0m\r\n'); cf=7; cb=0;
+    if(cols<80&&r<rows-1){put('\x1b[0m\r\n'); cf=7; cb=0;}
   }
+  put('\x1b[0m');
   if($('sauce').checked){
     const size=out.length; out.push(0x1A);
     const s=new Uint8Array(128), dv=new DataView(s.buffer), dt=new Date(), p2=n=>String(n).padStart(2,'0');
@@ -264,8 +274,8 @@ async function loadFiles(list){
   if(!imgs.length){$('info').textContent='Those files are not images. Try PNG or JPEG.';return}
   const loaded=await Promise.all(imgs.map(f=>new Promise(res=>{
     const u=URL.createObjectURL(f), im=new Image();
-    im.onload=()=>res({name:f.name||'pasted.png',img:im});
-    im.onerror=()=>res(null); im.src=u;
+    im.onload=()=>{URL.revokeObjectURL(u);res({name:f.name||'pasted.png',img:im})};
+    im.onerror=()=>{URL.revokeObjectURL(u);res(null)}; im.src=u;
   })));
   files=loaded.filter(Boolean); if(!files.length) return;
   $('list').innerHTML='';
