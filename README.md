@@ -7,7 +7,9 @@ Open `index.html` in a browser. Nothing is uploaded; everything runs locally.
 ## Features
 - Side-by-side original and ANSI preview, explicit Convert button
 - Half-block rendering (▀ ▄ █) in the 16 standard ANSI colors, real CP437 output
-- Floyd-Steinberg (non-iCE constraint-aware), ordered, or no dithering; brightness, contrast, color boost
+- Each column is scored as one legal cell (solid, ▀, or ▄) in OKLab. Non-iCE backgrounds stay 0–7
+- Atkinson dither for photos (only the error that cell could not show), ordered dither, or none for flat logos; brightness, contrast, color boost
+- Stepped shrink for photos, or nearest-neighbor when Hard edges is on
 - Fit or fill framing with zoom and pan (yellow frame shows the crop)
 - Text overlay (ASCII, position, alignment, color, backing)
 - Optional iCE colors, clear screen (`ESC[2J ESC[H`), and SAUCE metadata
