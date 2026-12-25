@@ -1,25 +1,40 @@
-# Image to ANSI
+# sansi
 
-Single-file browser app that converts images to 16-color ANSI art (.ans) for BBS use (built for Synchronet).
+Single-file browser app that converts images to 16-color ANSI art (`.ans`) for [Synchronet](https://www.synchro.net/) and other BBSes. Nothing is uploaded. Open `index.html` and the converter runs in the page.
 
-Open `index.html` in a browser. Nothing is uploaded; everything runs locally.
+![sansi converting a logo to ANSI](preview.png)
 
-## Features
-- Side-by-side original and ANSI preview, explicit Convert button
-- Half-block rendering (▀ ▄ █) in the 16 standard ANSI colors, real CP437 output
-- Each column is scored as one legal cell (solid, ▀, or ▄) in OKLab. Non-iCE backgrounds stay 0–7
-- Atkinson dither for photos (only the error that cell could not show), ordered dither, or none for flat logos; brightness, contrast, color boost
-- Stepped shrink for photos, or nearest-neighbor when Hard edges is on
-- Fit or fill framing with zoom and pan (yellow frame shows the crop)
-- Text overlay (ASCII, position, alignment, color, backing)
-- Optional iCE colors, clear screen (`ESC[2J ESC[H`), and SAUCE metadata
-- 80-column wrap-safe output (no stray blank lines on auto-wrapping terminals) and 24-row BBS prompt-safe default
-- Batch conversion to a .zip of .ans files
+## Use
 
-## Install in Synchronet
-Copy the .ans files into `text/menu/` (e.g. `logon.ans`, `main.ans`).
+1. Open `index.html` in a browser.
+2. Drop, paste, or choose one or more images.
+3. Press **Convert**.
+4. Download the `.ans` file. With several images loaded, **Convert all and download .zip** writes one archive of `.ans` files, all using the current settings.
 
-## Verified
-- 80-column lines omit `\r\n` so auto-wrapping terminals (SyncTERM, Synchronet) show no stray blank lines; narrower widths emit `\r\n` between rows
-- `.zip` archive verified against Info-ZIP (`unzip -t`)
-- Remaining manual check: visual pass in SyncTERM on a live caller connection
+The on-page preview draws the block characters as they will appear. Overlay text uses a stand-in font. Open the `.ans` in PabloDraw, Moebius, or SyncTERM to see the IBM VGA glyphs.
+
+## Output
+
+Each column is one CP437 cell: a space, `▀`, `▄`, or `█`, in the 16 CGA colors. The two halves of the cell are chosen together, in OKLab, so the character is the closest one the terminal can actually draw. Without iCE, backgrounds stay in the dark eight colors. With **iCE colors** on, all 16 backgrounds are used and the SAUCE record sets the non-blink flag. A terminal without iCE will blink those backgrounds.
+
+An 80-column line has no trailing carriage return, so SyncTERM and Synchronet do not insert a blank line. Narrower lines end with `CR LF`. The default height is 24 rows, which leaves the prompt line on an 80×25 screen. The file can also start with a clear screen (`ESC[2J ESC[H`) and carry a SAUCE record (font `IBM VGA`, width, height, and the iCE flag).
+
+## Controls
+
+| Control | Use |
+| --- | --- |
+| Atkinson (photos) | Spread only the error the chosen cell could not show. |
+| Ordered | Bayer crosshatch, with no error spread. |
+| None (flat logos) | No dither. |
+| Hard edges | Nearest-neighbor resize. Use it for pixel art and hard-edged type. Leave it off for photos and for soft or glowing art. |
+| Fit / Fill | Fit the whole image, or crop to the frame. The yellow rectangle is the crop. Zoom and pan move it. |
+| Text overlay | Plain ASCII, with position, alignment, color, and an optional solid black backing. |
+| Brightness, contrast, color boost | Applied before the palette match. |
+
+## Synchronet
+
+Copy the `.ans` files into `text/menu/`, for example `logon.ans` or `main.ans`.
+
+## License
+
+[MIT](LICENSE)
